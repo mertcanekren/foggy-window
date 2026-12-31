@@ -1,6 +1,43 @@
 // The handwritten note: strokes in and out of the link. One unit is the shorter side of the writer's window, at most 640 pixels.
 const GRID = 420, GRID2 = 200, LIMITS = { strokes: 600, points: 20000, chars: 30000, reach: 4 };
+const B62 = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
 const zig = (n) => (n < 0 ? -n * 2 - 1 : n * 2), zag = (n) => (n & 1 ? -(n + 1) / 2 : n / 2);
+
+/**
+ * Encodes a byte array (with a non-zero leading version byte) as pure-alphanumeric Base62.
+ *
+ * @author Mertcan Ekren
+ * @param {number[]} bytes Bytes beginning with a non-zero byte.
+ * @returns {string} Base62 string.
+ */
+function toBase62(bytes) {
+  let n = 0n;
+  for (const b of bytes) n = (n << 8n) | BigInt(b);
+  let out = '';
+  while (n > 0n) { out = B62[Number(n % 62n)] + out; n /= 62n; }
+  return out;
+}
+
+/**
+ * Decodes a pure-alphanumeric Base62 string back into a binary string.
+ *
+ * @author Mertcan Ekren
+ * @param {string} text Base62 string.
+ * @returns {string|null} Raw binary string, or null when invalid.
+ */
+function fromBase62(text) {
+  if (!text || !/^[0-9A-Za-z]+$/.test(text)) return null;
+  let n = 0n;
+  for (let i = 0; i < text.length; i++) {
+    const d = B62.indexOf(text[i]);
+    if (d < 0) return null;
+    n = n * 62n + BigInt(d);
+  }
+  const bytes = [];
+  while (n > 0n) { bytes.push(Number(n & 255n)); n >>= 8n; }
+  bytes.reverse();
+  return bytes.length ? bytes.map((b) => String.fromCharCode(b)).join('') : null;
+}
 
 /**
  * Drops points that lie on a nearly straight line (Ramer-Douglas-Peucker).
@@ -67,7 +104,7 @@ export function encode(strokes, longest = 1100) {
     }
     put(0, 1);
     if (nbits) bytes.push(bits & 255);
-    text = btoa(bytes.reduce((a, b) => a + String.fromCharCode(b), '')).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    text = `n${toBase62(bytes)}`;
     if (text.length <= longest) break;
   }
   return text;
@@ -138,7 +175,13 @@ function decodeV2(raw) {
  * @returns {number[][][]|null} Strokes, or null when the text is not a note.
  */
 export function decode(text) {
-  if (!text || text.length > LIMITS.chars || !/^[\w-]+$/.test(text)) return null;
+  if (!text || text.length > LIMITS.chars) return null;
+  if (text[0] === 'n') {
+    if (text.length < 2) return null;
+    const raw = fromBase62(text.slice(1));
+    return raw && raw.charCodeAt(0) === 2 ? decodeV2(raw) : null;
+  }
+  if (!/^[\w-]+$/.test(text)) return null;
   let raw;
   try { raw = atob(text.replace(/-/g, '+').replace(/_/g, '/')); } catch { return null; }
   if (!raw.length) return null;

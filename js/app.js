@@ -161,7 +161,7 @@ function touch() {
 }
 
 /** Address of the page with the note in it. */
-const link = () => `${location.origin}${location.pathname}#${encode(strokes)}`;
+const link = () => `${location.origin}${location.pathname}?n=${encode(strokes)}`;
 
 /** Opens the panel with the ways to send the note. */
 function openSheet() {
@@ -198,7 +198,12 @@ function bind() {
   $('share').onclick = () => navigator.share({ text: T.message, url: link() }).catch(() => {});
   $('preview').onclick = () => { mine = strokes; read(decode(encode(strokes))); };
   $('again').onclick = () => { glass.show.until = 0; read(note); };
-  $('reply').onclick = () => { strokes = mine || []; mine = null; glass.show.until = 0; if (location.hash) history.replaceState(null, '', location.pathname + location.search); write(); };
+  $('reply').onclick = () => {
+    strokes = mine || []; mine = null; glass.show.until = 0;
+    const p = new URLSearchParams(location.search);
+    if (p.has('n') || location.hash) { p.delete('n'); history.replaceState(null, '', location.pathname + (p.toString() ? `?${p}` : '')); }
+    write();
+  };
   addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('sheet').hidden) closeSheet(); });
   addEventListener('hashchange', open);
   // Phones change the height when their bars come and go. Wait until it settles and nobody is touching the glass.
@@ -212,7 +217,7 @@ function place() { const c = glass.canvas; c.style.width = `${innerWidth}px`; c.
 
 /** Opens the note in the address, or an empty window. */
 function open() {
-  const text = location.hash.slice(1), list = decode(text);
+  const text = new URLSearchParams(location.search).get('n') || location.hash.slice(1), list = decode(text);
   mine = null;
   if (list) { read(list); return; }
   strokes = []; write();
