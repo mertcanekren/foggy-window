@@ -1,5 +1,5 @@
 // The handwritten note: strokes in and out of the link. One unit is the shorter side of the writer's window, at most 640 pixels.
-const GRID = 420, LIMITS = { strokes: 600, points: 20000, chars: 30000, reach: 4 };
+const GRID = 420, GRID2 = 200, LIMITS = { strokes: 600, points: 20000, chars: 30000, reach: 4 };
 const zig = (n) => (n < 0 ? -n * 2 - 1 : n * 2), zag = (n) => (n & 1 ? -(n + 1) / 2 : n / 2);
 
 /**
@@ -27,23 +27,46 @@ export function thin(pts, slack) {
 }
 
 /**
- * Turns strokes into link text.
+ * Turns strokes into compact v2 bit-packed link text.
  *
  * @author Mertcan Ekren
  * @param {number[][][]} strokes Strokes in units, centred on the window.
  * @param {number} [longest] Wanted length; long notes are drawn with fewer points until they fit.
  * @returns {string} Text that is safe in a link.
  */
-export function encode(strokes, longest = 1700) {
+export function encode(strokes, longest = 1100) {
   let text = '';
-  for (let slack = 0.0022, i = 0; i < 16; i++, slack *= 1.35) {
-    const bytes = [1], num = (n) => { while (n > 127) { bytes.push((n & 127) | 128); n = Math.floor(n / 128); } bytes.push(n); };
+  for (let slack = 0.0042, i = 0; i < 16; i++, slack *= 1.35) {
+    let bits = 0, nbits = 0;
+    const bytes = [2];
+    const put = (val, w) => {
+      bits |= (val & ((1 << w) - 1)) << nbits;
+      nbits += w;
+      while (nbits >= 8) { bytes.push(bits & 255); bits >>>= 8; nbits -= 8; }
+    };
+    const putVarint = (n) => { while (n > 127) { put((n & 127) | 128, 8); n = Math.floor(n / 128); } put(n, 8); };
+    const putSigned = (v) => {
+      const u = zig(v);
+      if (u < 16) { put(0, 1); put(u, 4); }
+      else if (u < 80) { put(1, 2); put(u - 16, 6); }
+      else { put(3, 2); putVarint(u - 80); }
+    };
     let x = 0, y = 0;
     for (const s of strokes) {
-      const pts = thin(s, slack).map((p) => [Math.round(p[0] * GRID), Math.round(p[1] * GRID)]);
-      num(pts.length);
-      for (const p of pts) { num(zig(p[0] - x)); num(zig(p[1] - y)); [x, y] = p; }
+      const pts = thin(s, slack).map((p) => [Math.round(p[0] * GRID2), Math.round(p[1] * GRID2)]);
+      put(1, 1);
+      if (pts.length < 16) { put(0, 1); put(pts.length, 4); }
+      else { put(1, 1); putVarint(pts.length); }
+      let vx = 0, vy = 0;
+      for (let k = 0; k < pts.length; k++) {
+        const [px, py] = pts[k], dx = px - x, dy = py - y;
+        putSigned(k >= 2 ? dx - vx : dx);
+        putSigned(k >= 2 ? dy - vy : dy);
+        vx = dx; vy = dy; x = px; y = py;
+      }
     }
+    put(0, 1);
+    if (nbits) bytes.push(bits & 255);
     text = btoa(bytes.reduce((a, b) => a + String.fromCharCode(b), '')).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
     if (text.length <= longest) break;
   }
@@ -51,7 +74,64 @@ export function encode(strokes, longest = 1700) {
 }
 
 /**
- * Reads strokes from link text. The text comes from strangers, so everything is checked.
+ * Decodes v2 bit-packed strokes from raw binary string.
+ *
+ * @author Mertcan Ekren
+ * @param {string} raw Decoded base64 payload beginning with version byte 2.
+ * @returns {number[][][]|null} Strokes, or null when malformed.
+ */
+function decodeV2(raw) {
+  let bitPos = 8, x = 0, y = 0, total = 0;
+  const totalBits = raw.length * 8, strokes = [];
+  const get = (w) => {
+    if (bitPos + w > totalBits) throw new RangeError('short');
+    let out = 0;
+    for (let i = 0; i < w; i++, bitPos++) {
+      out |= ((raw.charCodeAt(bitPos >> 3) >> (bitPos & 7)) & 1) << i;
+    }
+    return out;
+  };
+  const getVarint = () => {
+    let n = 0, k = 1;
+    for (;;) {
+      if (k > 2 ** 28) throw new RangeError('big');
+      const b = get(8);
+      n += (b & 127) * k;
+      if (b < 128) return n;
+      k *= 128;
+    }
+  };
+  const getSigned = () => {
+    if (get(1) === 0) return zag(get(4));
+    if (get(1) === 0) return zag(get(6) + 16);
+    return zag(getVarint() + 80);
+  };
+  try {
+    for (;;) {
+      if (get(1) === 0) {
+        const rem = totalBits - bitPos;
+        if (rem >= 8 || (rem > 0 && get(rem) !== 0)) return null;
+        break;
+      }
+      const n = get(1) === 0 ? get(4) : getVarint(), pts = [];
+      total += n;
+      if (!n || total > LIMITS.points || strokes.length >= LIMITS.strokes) return null;
+      let vx = 0, vy = 0;
+      for (let i = 0; i < n; i++) {
+        const ex = getSigned(), ey = getSigned();
+        const dx = i >= 2 ? vx + ex : ex, dy = i >= 2 ? vy + ey : ey;
+        x += dx; y += dy; vx = dx; vy = dy;
+        if (Math.abs(x) > LIMITS.reach * GRID2 || Math.abs(y) > LIMITS.reach * GRID2) return null;
+        pts.push([x / GRID2, y / GRID2]);
+      }
+      strokes.push(pts);
+    }
+  } catch { return null; }
+  return strokes.length ? strokes : null;
+}
+
+/**
+ * Reads strokes from link text (supports v1 and v2). The text comes from strangers, so everything is checked.
  *
  * @author Mertcan Ekren
  * @param {string} text Text after the # of a link.
@@ -61,10 +141,12 @@ export function decode(text) {
   if (!text || text.length > LIMITS.chars || !/^[\w-]+$/.test(text)) return null;
   let raw;
   try { raw = atob(text.replace(/-/g, '+').replace(/_/g, '/')); } catch { return null; }
+  if (!raw.length) return null;
+  if (raw.charCodeAt(0) === 2) return decodeV2(raw);
+  if (raw.charCodeAt(0) !== 1) return null;
   let at = 1, x = 0, y = 0, total = 0;
   const strokes = [];
   const num = () => { let n = 0, k = 1; for (;;) { if (at >= raw.length || k > 2 ** 28) throw new RangeError('short'); const b = raw.charCodeAt(at++); n += (b & 127) * k; if (b < 128) return n; k *= 128; } };
-  if (raw.charCodeAt(0) !== 1) return null;
   try {
     while (at < raw.length) {
       const n = num(), pts = [];

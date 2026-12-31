@@ -1,1 +1,36 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect x="1" y="1" width="30" height="30" rx="6" fill="#4b3021"/><rect x="4" y="4" width="24" height="24" rx="2" fill="#8fa3c4"/><path d="M16 23.5C9 18.500 8.500 15 8.500 13.200a3.700 3.700 0 0 1 7.500-1.200 3.700 3.700 0 0 1 7.500 1.200c0 1.800-.5 5.300-7.500 10.300z" fill="none" stroke="#0c1530" stroke-width="2.600" stroke-linejoin="round"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="frame" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#5a3a28"/>
+      <stop offset="100%" stop-color="#342015"/>
+    </linearGradient>
+    <linearGradient id="mist" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#a3b8d6"/>
+      <stop offset="100%" stop-color="#647b9e"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="88%" r="58%">
+      <stop offset="0%" stop-color="#f4c778" stop-opacity="0.65"/>
+      <stop offset="100%" stop-color="#f4c778" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0b1530"/>
+      <stop offset="100%" stop-color="#172952"/>
+    </linearGradient>
+    <clipPath id="heart-clip">
+      <path d="M32 45.2C18.5 36 14 28.6 14 22.8c0-5.4 4.1-9.3 9.1-9.3 3.4 0 6.7 1.8 8.9 5 2.2-3.2 5.5-5 8.9-5 5 0 9.1 3.9 9.1 9.3 0 5.8-4.5 13.2-18 22.4z"/>
+    </clipPath>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="url(#frame)"/>
+  <rect x="7" y="7" width="50" height="50" rx="9" fill="url(#mist)"/>
+  <rect x="7" y="7" width="50" height="50" rx="9" fill="url(#glow)"/>
+  <path d="M32 45.2C18.5 36 14 28.6 14 22.8c0-5.4 4.1-9.3 9.1-9.3 3.4 0 6.7 1.8 8.9 5 2.2-3.2 5.5-5 8.9-5 5 0 9.1 3.9 9.1 9.3 0 5.8-4.5 13.2-18 22.4z" fill="url(#sky)"/>
+  <g clip-path="url(#heart-clip)">
+    <circle cx="22" cy="20" r="1.2" fill="#e8f0ff"/>
+    <circle cx="41" cy="22" r="1" fill="#e8f0ff" opacity="0.85"/>
+    <circle cx="25" cy="36" r="1.4" fill="#f7cf7c"/>
+    <circle cx="31" cy="39" r="1.6" fill="#ffd98a"/>
+    <circle cx="36" cy="36.5" r="1.3" fill="#f7cf7c"/>
+    <circle cx="39.5" cy="33" r="1.1" fill="#ffd98a"/>
+  </g>
+  <path d="M32 47.4c1.3 2 2.2 3.3 2.2 4.3a2.2 2.2 0 1 1-4.4 0c0-1 .9-2.3 2.2-4.3z" fill="#d8e6f8" fill-opacity="0.72"/>
+</svg>
