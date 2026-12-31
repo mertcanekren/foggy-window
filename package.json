@@ -1,0 +1,1 @@
+{ "name": "foggy-window", "private": true, "type": "module", "scripts": { "test": "node test/note.mjs", "package": "rm -f foggy-window.zip && zip -qr foggy-window.zip .htaccess index.html style.css js favicon.svg apple-touch-icon.png og-image.jpg LICENSE -x '*.DS_Store'" } }

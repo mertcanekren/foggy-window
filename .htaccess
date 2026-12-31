@@ -1,0 +1,24 @@
+Options -Indexes
+DirectoryIndex index.html
+
+<IfModule mod_rewrite.c>
+RewriteEngine On
+
+# Never serve developer files.
+RewriteRule (^|/)\. - [F,L]
+RewriteRule ^test(/|$) - [F,L]
+RewriteRule ^(package\.json|README\.md|error_log|.*\.zip)$ - [F,NC,L]
+
+RewriteCond %{HTTP_HOST} (^|\.)2290\.com\.tr$ [NC]
+RewriteCond %{HTTPS} !=on
+RewriteCond %{HTTP:X-Forwarded-Proto} !=https
+RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
+</IfModule>
+
+<IfModule mod_headers.c>
+Header set X-Content-Type-Options "nosniff"
+# Browsers ask whether a script has changed before they use an old copy.
+<FilesMatch "\.(html|js|css)$">
+Header set Cache-Control "no-cache"
+</FilesMatch>
+</IfModule>
